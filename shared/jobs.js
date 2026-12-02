@@ -14,12 +14,15 @@ const titleKey = (title) => normText(title)
   .replace(/[^a-z0-9]+/g, ' ')
   .trim();
 
+// "Huzzle.com" = "Huzzle"; "Zenvia Jobs" = "Zenvia"; "Partner One" = "PartnerOne" (as duas primeiras palavras, coladas)
 const companyKey = (company) => normText(company)
   .replace(/\([^)]*\)/g, ' ')
+  .replace(/\.(com|net|org|io|ai|co|app)(\.br)?\b/g, ' ')
+  .replace(/\b(jobs|careers|carreiras|vagas)\b/g, ' ')
   .replace(COMPANY_NOISE, ' ')
   .replace(/[^a-z0-9]+/g, ' ')
   .trim()
-  .split(' ').slice(0, 2).join(' ');
+  .split(' ').slice(0, 2).join('');
 
 /** Identidade da vaga: mesma empresa + mesmo cargo (com o nível, para não juntar Jr com Sr). */
 export function jobFingerprint(title, company) {

@@ -25,18 +25,29 @@ function analyzeLocal(text: string) {
   const best = scores.filter((s) => s[1].length).slice(0, 2);
   const keywords = [...new Set(best.flatMap((s) => s[1]))].slice(0, 12);
   const lines = text.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-  const titleRe = /(desenvolvedor|analista|assistente|gerente|coordenador|engenheiro|especialista|auxiliar|consultor|developer|engineer|analyst|manager|specialist|assistant|designer|coordinator|executive|executivo|supervisor)[^|,;()\n]{0,30}/gi;
+  // Cargos: só linhas que COMEÇAM com um cargo ("Analista de Marketing | Empresa X"), para uma frase como
+  // "reportava ao gerente comercial" não virar cargo da pessoa
+  const titleRe = /^[^a-zA-ZÀ-ú]{0,4}((?:desenvolvedor|analista|assistente|gerente|coordenador|engenheiro|especialista|auxiliar|consultor|representante|estagi[áa]ri[oa]|developer|engineer|analyst|manager|specialist|assistant|designer|coordinator|executive|executivo|supervisor)[a-zA-ZÀ-ú]*[^|,;()]{0,40})/i;
   // Corta o cargo antes do nome da empresa/período ("Assistente de Marketing - Agência X (2023)")
-  const titles = [...new Set((text.match(titleRe) || [])
-    .map((s) => s.split(/\s[-–—@]\s|\s(?:na|no|em|at)\s|\s\d{4}/i)[0].trim())
-    .filter((s) => s.length > 3 && s.length < 45))].slice(0, 4);
+  const titles = [...new Set(lines
+    .map((l) => (l.match(titleRe) || [])[1] || '')
+    .map((x) => x.split(/\s[-–—@]\s|\s(?:na|no|em|at)\s|\s\d{4}/i)[0].replace(/[.:]+$/, '').trim())
+    .filter((x) => x.length > 3 && x.length < 45))].slice(0, 4);
   const en = (t.match(/\b(the|and|experience|skills|education)\b/g) || []).length > (t.match(/\b(experiencia|formacao|habilidades|empresa|cursos?)\b/g) || []).length;
+  // Nível: pelos cargos que a pessoa teve (não por qualquer menção a "gerente" no texto) e, sem pista, pelo tempo de carreira
+  const own = norm(titles.join(' | '));
+  const years = (t.match(/\b(19[89]\d|20[0-4]\d)\b/g) || []).map(Number).filter((y) => y <= new Date().getFullYear());
+  const span = years.length ? Math.min(new Date().getFullYear(), Math.max(...years)) - Math.min(...years) : 0;
+  const seniority = /\b(senior|sr|lider|gerente|coordenador\w*|head|manager)\b/.test(own) ? 'sênior'
+    : /\b(pleno|pl)\b/.test(own) ? 'pleno'
+      : titles.length && titles.every((x) => /estagi|intern|trainee|aprendiz/i.test(norm(x))) ? 'estágio'
+        : span >= 8 ? 'sênior' : span >= 3 ? 'pleno' : 'júnior';
   return {
     areas: best.map((s) => s[0]),
     titles,
     keywords,
     language: en ? 'en' : 'pt',
-    seniority: /(senior|sr\.?|lider|gerente|coordenador\w*|head)/.test(t) ? 'sênior' : /(pleno|pl\.?)/.test(t) ? 'pleno' : /(estagi\w*|intern)/.test(t) ? 'estágio' : 'júnior',
+    seniority,
     name: lines[0] || 'Candidato',
     source: 'local',
   };

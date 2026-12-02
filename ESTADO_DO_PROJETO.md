@@ -163,3 +163,12 @@ Abra http://localhost:3000. Para Indeed/Glassdoor, dê dois cliques em `agente-l
   - `Onboarding.vue`: inicia pelo passo **1. Chave de IA (grátis)** (atalho direto para gerar a Key na Groq/Gemini/OpenRouter e testar na hora antes de ler o currículo) + botões destacados em todas as etapas para **Pular currículo e escolher área** ou **Pular e ir direto para a busca**.
 
 
+
+### 🔎 Auditoria (dez/2026)
+- **Cargo exato:** cada cargo buscado é conferido inteiro ("Revenue Operations" não aceita mais qualquer vaga com "operations"; "product marketing" pede as duas palavras). O que casa só em parte vira "cargo relacionado", fica abaixo no ranking e some com "Incluir cargos relacionados" desligado. RevOps, Marketing Ops e Sales Ops ganharam sinônimos próprios.
+- **Vagas.com** voltou: o site passou a recusar `?q=` e `?m[]=` (403); agora usa só o endereço (`-home-office`, `?pagina=`).
+- **Descrição completa da Catho e da Vagas.com** ao abrir a vaga (JSON-LD da página, só desses dois sites), para o match, a nota ATS e o currículo sob medida.
+- **Erro antigo corrigido:** `\b` gravado como caractere invisível em dois arquivos. As siglas de estado (", SP") nunca eram reconhecidas para vagas de quadros de empresas, e a análise local do currículo sempre respondia "júnior".
+- Análise local do currículo: cargos só de linhas que começam com um cargo; nível pelos cargos e pelo tempo de carreira.
+- Deduplicação: "Huzzle.com" = "Huzzle", "Zenvia Jobs" = "Zenvia", "Partner One" = "PartnerOne".
+- `npm audit`: 1 alerta alto em `ws` (dependência indireta, não usada no site hospedado). O `npm audit fix` troca centenas de pacotes; ficou para uma atualização separada e testada.

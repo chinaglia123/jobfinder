@@ -74,6 +74,11 @@ export function normalizeFilters(input: any) {
   f.related = f.expand && typed.length && !f.explore ? relatedQueries(typed, areas.length ? 4 : 8) : [];
   // Cargo digitado ou área escolhida conta como escolha explícita (não "relacionado")
   f.typedMatcher = buildMatcher(f.explore ? [] : [...f.queries, ...areaMatch]);
+  // Um verificador por cargo: o título é "exato" quando traz TODAS as palavras fortes de algum cargo buscado
+  // (ex: "product marketing" pede produto E marketing; só "marketing" é vaga relacionada).
+  f.exactMatchers = (f.explore ? [] : [...f.queries, ...areaMatch])
+    .map((q: string) => { const m = buildMatcher([q]); return { m, need: m.groups.filter((g: any) => g.strong).length }; })
+    .filter((x: any) => x.need > 0);
   f.matcher = f.related.length ? buildMatcher([...f.queries, ...areaMatch, ...f.related]) : f.typedMatcher;
   // Palavras que a pessoa não quer ver no título (ex: "estágio", "vendas")
   f.excludeTerms = (Array.isArray(f.excludeTerms) ? f.excludeTerms : []).map((t: string) => norm(t).trim()).filter((t: string) => t.length > 1);
@@ -132,8 +137,11 @@ export async function processJobs(f: any, raw: any[], status: Record<string, any
     if (region === 'br' && j.geoCheck && !openToBrazil(j.location)) return false;
 
     const body = norm((j.tags || []).join(' ') + ' ' + (j.desc || ''));
-    j.score = f.typedMatcher.hits(j.title) * 3 + titleHits + f.matcher.hits(body) + extra.filter((t) => wordRe(t).test(body)).length;
-    j.related = !f.typedMatcher.hits(j.title);
+    const exact = !f.exactMatchers.length || f.exactMatchers.some((x: any) => x.m.hits(j.title) >= x.need);
+    // Com "Incluir cargos relacionados" desligado, só passa o cargo exato
+    if (!exact && !f.expand) return false;
+    j.score = (exact ? 8 : 0) + f.typedMatcher.hits(j.title) * 3 + titleHits + f.matcher.hits(body) + extra.filter((t) => wordRe(t).test(body)).length;
+    j.related = !exact;
     return true;
   });
 

@@ -51,7 +51,7 @@ const NEARBY = {
   sorocaba: ['sorocaba', 'votorantim', 'itu', 'salto', 'boituva', 'porto feliz', 'mairinque', 'aluminio', 'aracoiaba', 'ipero', 'piedade', 'salto de pirapora', 'sao roque', 'tatui', 'itapetininga', 'cerquilho', 'tiete', 'jundiai', 'indaiatuba'],
 };
 // Vaga aceita quem mora no Brasil? (para fontes internacionais e quadros de empresas)
-const BR_GEO_RE = /brazil|brasil|latam|latin america|america latina|south america|americas|worldwide|anywhere|global|work from anywhere|(sp|rj|mg|pr|sc|rs|df|ba|pe|ce|go)|sao paulo|rio de janeiro|belo horizonte|curitiba|porto alegre|florianopolis|recife|campinas|brasilia|salvador|fortaleza/;
+const BR_GEO_RE = /brazil|brasil|latam|latin america|america latina|south america|americas|worldwide|anywhere|global|work from anywhere|\b(sp|rj|mg|pr|sc|rs|df|ba|pe|ce|go)\b|sao paulo|rio de janeiro|belo horizonte|curitiba|porto alegre|florianopolis|recife|campinas|brasilia|salvador|fortaleza/;
 export function openToBrazil(location) {
   const l = norm(location).trim();
   if (!l || /^(remote|remoto|home ?office|anywhere|\(remote\))$/.test(l)) return true;
@@ -65,6 +65,10 @@ export const nearList = (city) => { const c = norm(city).split(',')[0].trim(); r
 const SYNONYMS = [
   ['marketing', 'mkt', 'growth', 'marketing'],
   ['crm', 'lifecycle', 'retencao', 'retention', 'relacionamento com o cliente'],
+  ['revenue operations', 'revops', 'rev ops', 'revenue ops', 'operacoes de receita'],
+  ['marketing operations', 'marketing ops', 'mops', 'operacoes de marketing'],
+  ['sales operations', 'sales ops', 'operacoes comerciais', 'operacoes de vendas', 'planejamento comercial'],
+  ['operations', 'ops', 'operacoes'],
   ['seo', 'sem', 'search engine'],
   ['branding', 'brand', 'marca', 'gestao de marca'],
   ['comunicacao', 'communications', 'relacoes publicas', 'assessoria de imprensa', 'comunicacao interna'],
@@ -444,11 +448,9 @@ export const SOURCES = {
       ...(f.workMode !== 'remote' ? [{ q, page, ho: false }] : []),
     ]);
     const pages = await pool(reqs, 3, async ({ q, page, ho }) => {
-      const params = new URLSearchParams({ q });
-      if (page > 1) params.set('pagina', String(page));
-      if (ho) params.append('m[]', '100% Home Office');
+      // O site recusa (403) os parâmetros ?q= e ?m[]=. Home office vai no próprio endereço.
       try {
-        const html = await get(`https://www.vagas.com.br/vagas-de-${slug(q)}?${params}`, false);
+        const html = await get(`https://www.vagas.com.br/vagas-de-${slug(q)}${ho ? '-home-office' : ''}${page > 1 ? `?pagina=${page}` : ''}`, false);
         return (html.match(/<li class="vaga[\s\S]*?<\/li>/g) || []).map((li) => ({ li, ho }));
       } catch { return []; }
     });
@@ -459,7 +461,9 @@ export const SOURCES = {
       const anyCity = /qualquer cidade do brasil/i.test(li);
       const d = li.match(/data-publicacao[^>]*>[\s\S]*?(\d{2})\/(\d{2})\/(\d{4})/) || [];
       const title = strip(a[1]);
-      const mode = ho ? 'remote' : classifyMode(title, desc);
+      // "-home-office" no endereço é busca por palavra, não filtro: a modalidade vem do texto da vaga
+      const fromText = classifyMode(title, desc);
+      const mode = fromText !== 'unknown' ? fromText : (ho && /home ?office|remot/i.test(li) ? 'remote' : 'unknown');
       return {
         title,
         url: a[2] ? 'https://www.vagas.com.br' + a[2] : '',
